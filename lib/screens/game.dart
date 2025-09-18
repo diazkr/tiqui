@@ -6,6 +6,7 @@ import '../constants/colors.dart';
 import '../widgets/game_bottom_nav.dart';
 import '../widgets/game_dialogs.dart';
 import '../services/robot_ai.dart';
+import '../services/sound_service.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -201,6 +202,9 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
 
+    // Reproducir sonido del jugador
+    SoundService.playPlayerMoveWithHaptic();
+
     setState(() {
       displayXO[index] = 'O';
       oTurn = false;
@@ -220,6 +224,9 @@ class _GameScreenState extends State<GameScreen> {
     int robotChoice = RobotAI.getMove(displayXO, currentDifficulty);
 
     if (robotChoice != -1) {
+      // Reproducir sonido del robot
+      SoundService.playRobotMoveWithHaptic();
+
       setState(() {
         displayXO[robotChoice] = 'X';
         oTurn = true;
@@ -250,6 +257,8 @@ class _GameScreenState extends State<GameScreen> {
           resultDeclaration = '$winner Win!';
           _updatedScore(displayXO[a]);
         });
+        // Reproducir sonido de victoria
+        SoundService.playWinSound();
         return;
       }
     }
@@ -259,6 +268,8 @@ class _GameScreenState extends State<GameScreen> {
       setState(() {
         resultDeclaration = "It's a Draw!";
       });
+      // Reproducir sonido de empate
+      SoundService.playDrawSound();
     }
   }
 
