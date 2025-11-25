@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';    
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,6 +9,8 @@ import '../widgets/game_dialogs.dart';
 import '../services/robot_ai.dart';
 import '../services/sound_service.dart';
 
+// El tipo GameDifficulty se importa desde otro archivo, no se define aquí.
+
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
 
@@ -16,15 +19,18 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
+  // Variables del juego
   bool oTurn = true;
   String resultDeclaration = '';
   List<String> displayXO = ['', '', '', '', '', '', '', '', ''];
-
   int oScore = 0;
   int xScore = 0;
-  int filledBoxes = 0;
-  GameDifficulty currentDifficulty = GameDifficulty.easy;
-
+  GameDifficulty currentDifficulty = GameDifficulty.easy; 
+  
+  @override
+  void initState() {
+    super.initState();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,129 +41,91 @@ class _GameScreenState extends State<GameScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Column(
             children: [
+              // --- Cabecera (Texto y Dificultad) ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     'Tic Tac Toe',
-                    style: GoogleFonts.coiny(
-                      fontSize: 22,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: GoogleFonts.coiny(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   Text(
                     'Difficulty: ${RobotAI.getDifficultyDisplayName(currentDifficulty)}',
-                    style: GoogleFonts.coiny(
-                      fontSize: 14,
-                      color: Colors.white,
-                    ),
+                    style: GoogleFonts.coiny(fontSize: 14, color: Colors.white),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
+
+              // --- Puntajes ---
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Column(
-                      children: [
-                        Text(
-                          'You',
-                          style: GoogleFonts.coiny(
-                            fontSize: 18,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Text(
-                          '$oScore',
-                          style: GoogleFonts.coiny(
-                            fontSize: 24,
-                            color: Colors.white,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildScoreColumn('You', oScore),
                     const SizedBox(width: 60),
-                    Column(
-                      children: [
-                        Text(
-                          'Robot',
-                          style: GoogleFonts.coiny(
-                            fontSize: 18,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Text(
-                          '$xScore',
-                          style: GoogleFonts.coiny(
-                            fontSize: 24,
-                            color: Colors.white,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildScoreColumn('Robot', xScore),
                   ],
                 ),
               ),
+
+              // --- TABLERO (GRIDVIEW) ---
               Expanded(
-                child: Container(
-                  constraints: const BoxConstraints(
-                    maxWidth: 350,
-                    maxHeight: 350,
-                  ),
-                  child: GridView.builder(
-                    itemCount: 9,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
-                    itemBuilder: (BuildContext context, int index) {
-                      return GestureDetector(
-                        onTap: () {
-                          _tapped(index);
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(
-                              width: 3,
-                              color: MainColor.primaryColor,
-                            ),
-                            color: MainColor.secondaryColor,
-                          ),
-                          child: Center(
-                            child: Text(
-                              displayXO[index],
-                              style: GoogleFonts.coiny(
-                                fontSize: 48,
+                child: Padding(
+                  padding: const EdgeInsets.all(10.0), // Padding visual
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: 1.0, 
+                      child: GridView.builder(
+                        itemCount: 9,
+                        physics: const NeverScrollableScrollPhysics(), // Fija el tablero
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 0,
+                          crossAxisSpacing: 0,
+                        ),
+                        itemBuilder: (BuildContext context, int index) {
+                          // 🎨 Lógica para quitar los bordes externos 
+                          final bool isRightColumn = index % 3 == 2;
+                          final bool isBottomRow = index >= 6;
+                          
+                          // Definición de las líneas internas
+                          final Border border = Border(
+                            // Dibujar borde derecho solo si NO es la última columna
+                            right: isRightColumn ? BorderSide.none : const BorderSide(color: Colors.white, width: 4),
+                            // Dibujar borde inferior solo si NO es la última fila
+                            bottom: isBottomRow ? BorderSide.none : const BorderSide(color: Colors.white, width: 4),
+                          );
+
+                          return GestureDetector(
+                            onTap: () => _tapped(index), 
+                            child: Container(
+                              // Aplicamos solo los bordes internos calculados
+                              decoration: BoxDecoration(
+                                border: border,
                                 color: MainColor.primaryColor,
-                                fontWeight: FontWeight.bold,
+                              ),
+                              child: Center(
+                                child: _buildXOImage(displayXO[index]), 
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    },
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
+
+              // --- Mensaje de Resultado y Botón Reiniciar ---
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       resultDeclaration,
-                      style: GoogleFonts.coiny(
-                        fontSize: 20,
-                        color: Colors.white,
-                        letterSpacing: 2,
-                      ),
+                      style: GoogleFonts.coiny(fontSize: 20, color: Colors.white, letterSpacing: 2),
                     ),
                     const SizedBox(height: 15),
                     if (resultDeclaration.isNotEmpty)
@@ -165,24 +133,14 @@ class _GameScreenState extends State<GameScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: MainColor.accentColor,
                           foregroundColor: MainColor.primaryColor,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 30,
-                            vertical: 15,
-                          ),
-                          textStyle: GoogleFonts.coiny(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
                         ),
-                        onPressed: () {
-                          _clearBoard();
-                        },
-                        child: const Text('Play Again!'),
+                        onPressed: _clearBoard,
+                        child: Text('Play Again!', style: GoogleFonts.coiny(fontSize: 16)),
                       ),
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -197,13 +155,38 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  void _tapped(int index) {
-    if (!oTurn || displayXO[index] != '' || resultDeclaration.isNotEmpty) {
-      return;
+  // --- FUNCIÓN DE DIBUJO DE IMAGEN ---
+  Widget _buildXOImage(String symbol) {
+    if (symbol == 'X') {
+      return Padding(
+        padding: const EdgeInsets.all(10.0),
+        child: Image.asset('assets/images/x.png', fit: BoxFit.contain),
+      );
+    } else if (symbol == 'O') {
+      return Padding(
+        padding: const EdgeInsets.all(10.0),
+        child: Image.asset('assets/images/o.png', fit: BoxFit.contain),
+      );
     }
+    return Container(); // Celda vacía
+  }
+  // ----------------------------------------
 
-    // Reproducir sonido del jugador
-    SoundService.playPlayerMoveWithHaptic();
+  Widget _buildScoreColumn(String label, int score) {
+    return Column(
+      children: [
+        Text(label, style: GoogleFonts.coiny(fontSize: 18, color: Colors.white)),
+        Text('$score', style: GoogleFonts.coiny(fontSize: 24, color: Colors.white, letterSpacing: 2)),
+      ],
+    );
+  }
+
+  // --- LÓGICA DE TOQUE Y JUEGO ---
+
+  void _tapped(int index) {
+    if (displayXO[index] != '') return;
+
+    SoundService.playPlayerMoveWithHaptic(); // Sonido: Movimiento de Jugador
 
     setState(() {
       displayXO[index] = 'O';
@@ -212,21 +195,17 @@ class _GameScreenState extends State<GameScreen> {
     });
 
     if (resultDeclaration.isEmpty && displayXO.contains('')) {
-      Future.delayed(const Duration(milliseconds: 500), () {
-        _robotMove();
-      });
+      // RETRASO DE 1 SEGUNDO (1000ms) PARA EL ROBOT 
+      Future.delayed(const Duration(milliseconds: 1000), _robotMove);
     }
   }
 
   void _robotMove() {
     if (resultDeclaration.isNotEmpty) return;
-
     int robotChoice = RobotAI.getMove(displayXO, currentDifficulty);
 
     if (robotChoice != -1) {
-      // Reproducir sonido del robot
-      SoundService.playRobotMoveWithHaptic();
-
+      SoundService.playRobotMoveWithHaptic(); // Sonido: Movimiento de Robot
       setState(() {
         displayXO[robotChoice] = 'X';
         oTurn = true;
@@ -237,14 +216,9 @@ class _GameScreenState extends State<GameScreen> {
 
   void _checkWinner() {
     final winPatterns = const [
-      [0, 1, 2],
-      [3, 4, 5],
-      [6, 7, 8],
-      [0, 3, 6],
-      [1, 4, 7],
-      [2, 5, 8],
-      [0, 4, 8],
-      [2, 4, 6],
+      [0, 1, 2], [3, 4, 5], [6, 7, 8], 
+      [0, 3, 6], [1, 4, 7], [2, 5, 8], 
+      [0, 4, 8], [2, 4, 6]
     ];
 
     for (final pattern in winPatterns) {
@@ -255,60 +229,38 @@ class _GameScreenState extends State<GameScreen> {
         setState(() {
           String winner = displayXO[a] == 'O' ? 'You' : 'Robot';
           resultDeclaration = '$winner Win!';
-          _updatedScore(displayXO[a]);
+          if (displayXO[a] == 'O') oScore++; else xScore++;
         });
-        // Reproducir sonido de victoria
-        SoundService.playWinSound();
+        SoundService.playWinSound(); // Sonido: Victoria
         return;
       }
     }
 
-    // Draw if board is full and no winner
     if (!displayXO.contains('')) {
       setState(() {
         resultDeclaration = "It's a Draw!";
       });
-      // Reproducir sonido de empate
-      SoundService.playDrawSound();
-    }
-  }
-
-  void _updatedScore(String winner) {
-    if (winner == 'O') {
-      oScore++;
-    } else if (winner == 'X') {
-      xScore++;
+      SoundService.playDrawSound(); // Sonido: Empate
     }
   }
 
   void _clearBoard() {
     setState(() {
-      for (int i = 0; i < 9; i++) {
-        displayXO[i] = '';
-      }
+      for (int i = 0; i < 9; i++) displayXO[i] = '';
       resultDeclaration = '';
-      filledBoxes = 0;
       oTurn = true;
     });
   }
 
   void _newGame() {
     _clearBoard();
-    setState(() {
-      oScore = 0;
-      xScore = 0;
-    });
+    setState(() { oScore = 0; xScore = 0; });
   }
 
   void _changeDifficulty() async {
-    final newDifficulty = await GameDialogs.showDifficultyDialog(
-      context,
-      currentDifficulty,
-    );
+    final newDifficulty = await GameDialogs.showDifficultyDialog(context, currentDifficulty);
     if (newDifficulty != null) {
-      setState(() {
-        currentDifficulty = newDifficulty;
-      });
+      setState(() { currentDifficulty = newDifficulty; });
       _clearBoard();
     }
   }
@@ -316,11 +268,7 @@ class _GameScreenState extends State<GameScreen> {
   void _quitGame() async {
     final shouldQuit = await GameDialogs.showQuitDialog(context);
     if (shouldQuit) {
-      if (Platform.isAndroid) {
-        SystemNavigator.pop();
-      } else {
-        exit(0);
-      }
+      if (Platform.isAndroid) SystemNavigator.pop(); else exit(0);
     }
   }
 }
